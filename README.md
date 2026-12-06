@@ -1,20 +1,16 @@
 # CampusPilot AI
 
-A production-oriented, local-first smart academic productivity platform built with Next.js, TypeScript, SQLite, and Google Gemini.
+CampusPilot AI turns syllabus material into practical study plans, supports quick AI quizzes and flashcards, and includes a Cram Mode to reprioritize a plan. It uses Next.js App Router, TypeScript, Tailwind CSS, SQLite, JWT cookies, and Google Gemini 2.5 Flash with offline fallback generation.
 
-## Setup
+## Run locally
 
-1. `npm install`
-2. Copy `.env.example` to `.env.local`
-3. Add `GEMINI_API_KEY` for live AI generation (offline demo fallback works without it)
-4. `npm run dev`
+- Install Node.js 20+ and run `npm install`.
+- Copy `.env.example` to `.env.local` and set a random `JWT_SECRET` (at least 32 characters).
+- Add `GEMINI_API_KEY` from Google AI Studio for live AI; the app works without it using local demo generation.
+- Run `npm run dev`, then open `http://localhost:3000`.
 
-## Free stack
+A one-click judge demo login is available on the sign-in page. SQLite data is stored in `data/campuspilot.sqlite` locally.
 
-- Next.js 14 App Router
-- TypeScript
-- Tailwind CSS
-- SQLite via `better-sqlite3`
-- JWT sessions via `jose` and bcryptjs
-- Google Gemini 2.5 Flash
+## Deploying to Vercel
 
+Set `JWT_SECRET` and optionally `GEMINI_API_KEY` in Vercel project environment variables. `better-sqlite3` is bundled for Node.js route handlers. Important: Vercel's `/tmp` filesystem is ephemeral and serverless instances do not share SQLite files. This is a hackathon/demo deployment only; use a hosted database adapter for durable production data.

@@ -1,7 +1,10 @@
-import type { NextConfig } from 'next';
+import { NextConfig } from 'next';
 
-const nextConfig: NextConfig = {
+const nextConfig = {
   reactStrictMode: true,
-};
+  experimental: {
+    serverComponentsExternalPackages: ['better-sqlite3', 'pdf-parse'],
+  },
+} satisfies NextConfig;
 
 export default nextConfig;
