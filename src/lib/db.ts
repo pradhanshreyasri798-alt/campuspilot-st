@@ -17,7 +17,23 @@ export function db(): Database.Database {
     const columns = instance.prepare('PRAGMA table_info(users)').all() as { name: string }[];
     const names = new Set(columns.map(column => column.name));
     if (names.has('email') && !names.has('username')) {
-      instance.exec(`ALTER TABLE users ADD COLUMN username TEXT; UPDATE users SET username = LOWER(CASE WHEN instr(email, '@') > 0 THEN substr(email, 1, instr(email, '@') - 1) ELSE email END) WHERE username IS NULL OR username = ''; CREATE UNIQUE INDEX IF NOT EXISTS users_username_unique ON users(username);`);
+      instance.exec('ALTER TABLE users ADD COLUMN username TEXT');
+      const existingUsers = instance.prepare('SELECT id,email FROM users ORDER BY id').all() as { id: string; email: string }[];
+      const updateUsername = instance.prepare('UPDATE users SET username=? WHERE id=?');
+      const used = new Set<string>();
+      const updateUsers = instance.transaction(() => {
+        for (const user of existingUsers) {
+          const localPart = user.email.split('@')[0] || 'student';
+          const base = localPart.toLowerCase().replace(/[^a-z0-9._-]/g, '-').replace(/^[^a-z0-9]+/, '').slice(0, 25) || 'student';
+          let username = base;
+          let suffix = 2;
+          while (used.has(username)) username = `${base.slice(0, 31 - String(suffix).length)}${suffix++}`;
+          used.add(username);
+          updateUsername.run(username, user.id);
+        }
+      });
+      updateUsers();
+      instance.exec('CREATE UNIQUE INDEX IF NOT EXISTS users_username_unique ON users(username)');
     }
   }
   return instance;
@@ -30,7 +46,18 @@ export function findUser(username: string): UserRecord | undefined {
 }
 
 export function insertUser(user: { id: string; username: string; name: string; passwordHash: string }): void {
-  db().prepare('INSERT INTO users (id,username,name,password_hash,created_at) VALUES (?,?,?,?,?)').run(user.id, user.username.toLowerCase(), user.name, user.passwordHash, new Date().toISOString());
+  const database = db();
+  const columns = new Set((database.prepare('PRAGMA table_info(users)').all() as { name: string }[]).map(column => column.name));
+  const createdAt = new Date().toISOString();
+  // Older databases still have a required email column. Populate it with the username
+  // solely to satisfy that legacy constraint; all authentication now uses username.
+  if (columns.has('email')) {
+    database.prepare('INSERT INTO users (id,username,email,name,password_hash,created_at) VALUES (?,?,?,?,?,?)')
+      .run(user.id, user.username.toLowerCase(), user.username.toLowerCase(), user.name, user.passwordHash, createdAt);
+    return;
+  }
+  database.prepare('INSERT INTO users (id,username,name,password_hash,created_at) VALUES (?,?,?,?,?)')
+    .run(user.id, user.username.toLowerCase(), user.name, user.passwordHash, createdAt);
 }
 
 function mapPlan(row: Record<string, unknown>): Plan {
